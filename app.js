@@ -622,7 +622,7 @@ function renderVideos(videos, container) {
 
     card.innerHTML = `
       <div class="thumb-wrapper">
-        <img class="thumb-img" src="${v.thumbnail}" alt="${escapeHtml(v.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg'">
+        <img class="thumb-img" src="${v.thumbnail || v.thumb || `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`}" alt="${escapeHtml(v.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg'">
         ${duration ? `<span class="duration-badge ${isLive ? 'live' : ''}">${duration}</span>` : ''}
       </div>
       <div class="video-meta">
@@ -644,7 +644,8 @@ function renderVideos(videos, container) {
 
 // Open Player: Try 0-Ad Direct MP4 Stream first, fallback cleanly to Web Embed
 async function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
-  activeVideo = { videoId, title, author, thumb, views, avatar, duration };
+  const safeThumb = thumb || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+  activeVideo = { videoId, title, author, thumb: safeThumb, thumbnail: safeThumb, views, avatar, duration };
   playerTitle.textContent = title || 'Reproduciendo Video';
   playerChannel.textContent = author || 'ApexStream';
   playerStats.textContent = views ? `${views} vistas` : '';

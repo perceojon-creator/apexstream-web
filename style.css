@@ -285,8 +285,10 @@ body {
   top: 0;
   width: 100%;
   aspect-ratio: 16 / 9;
+  max-height: 62vh;
   background: #000;
   z-index: 10;
+  flex-shrink: 0;
 }
 
 .video-element {
