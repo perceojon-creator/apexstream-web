@@ -34,9 +34,9 @@
       <button class="btn-icon" id="btnSearch" style="width:30px; height:30px; border:none; background:transparent;">🔍</button>
     </div>
 
-    <!-- Category Chips -->
+    <!-- Category Chips (Dynamic per tab) -->
     <div class="chips-scroll" id="chipsContainer">
-      <div class="chip active" data-cat="trending">🔥 Tendencias</div>
+      <div class="chip active" data-cat="trending">🔥 Para Ti</div>
       <div class="chip" data-cat="music">🎵 Música</div>
       <div class="chip" data-cat="gaming">🎮 Videojuegos</div>
       <div class="chip" data-cat="movies">🎬 Películas</div>
@@ -52,10 +52,41 @@
     <button class="btn-icon" id="btnCloseBanner" style="width:26px; height:26px; font-size:12px;">✕</button>
   </div>
 
-  <!-- Main Feed -->
+  <!-- Subscriptions Channels Bar (Visible in Subscriptions tab) -->
+  <div class="channels-bar" id="channelsBar" style="display:none;">
+    <div class="channels-scroll" id="channelsScroll"></div>
+  </div>
+
+  <!-- History Action Header (Visible in History tab) -->
+  <div class="history-bar" id="historyBar" style="display:none;">
+    <span class="history-title">Tu Historial de Reproducción</span>
+    <button class="action-btn" id="btnClearHistory" style="padding:4px 10px; font-size:12px;">🗑️ Borrar</button>
+  </div>
+
+  <!-- Main Feed Container -->
   <main class="feed-container" id="feedContainer">
     <div class="spinner"></div>
   </main>
+
+  <!-- Bottom Navigation Bar (ApexStream Mobile Core) -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="nav-item active" data-tab="home">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">Inicio</span>
+    </button>
+    <button class="nav-item" data-tab="subscriptions">
+      <span class="nav-icon">🔔</span>
+      <span class="nav-label">Suscripciones</span>
+    </button>
+    <button class="nav-item" data-tab="trending">
+      <span class="nav-icon">🔥</span>
+      <span class="nav-label">Tendencias</span>
+    </button>
+    <button class="nav-item" data-tab="history">
+      <span class="nav-icon">🕒</span>
+      <span class="nav-label">Historial</span>
+    </button>
+  </nav>
 
   <!-- Player Modal / Detail Overlay -->
   <div class="player-modal" id="playerModal">
@@ -81,6 +112,10 @@
             <div class="author-subs" id="playerStats">Vistas y fecha</div>
           </div>
         </div>
+        <!-- Subscribe Button with Local State -->
+        <button class="btn-subscribe" id="btnSubscribe">
+          <span class="sub-text">Suscribirme</span>
+        </button>
       </div>
 
       <div class="player-actions">

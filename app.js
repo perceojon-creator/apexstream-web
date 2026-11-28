@@ -15,6 +15,12 @@ const feedContainer = document.getElementById('feedContainer');
 const searchInput = document.getElementById('searchInput');
 const btnSearch = document.getElementById('btnSearch');
 const chipsContainer = document.getElementById('chipsContainer');
+const channelsBar = document.getElementById('channelsBar');
+const channelsScroll = document.getElementById('channelsScroll');
+const historyBar = document.getElementById('historyBar');
+const btnClearHistory = document.getElementById('btnClearHistory');
+const bottomNav = document.getElementById('bottomNav');
+
 const playerModal = document.getElementById('playerModal');
 const mainIframe = document.getElementById('mainIframe');
 const mainVideo = document.getElementById('mainVideo');
@@ -22,6 +28,7 @@ const btnClosePlayer = document.getElementById('btnClosePlayer');
 const btnShareVideo = document.getElementById('btnShareVideo');
 const btnDownloadAudio = document.getElementById('btnDownloadAudio');
 const btnPip = document.getElementById('btnPip');
+const btnSubscribe = document.getElementById('btnSubscribe');
 const playerTitle = document.getElementById('playerTitle');
 const playerChannel = document.getElementById('playerChannel');
 const playerStats = document.getElementById('playerStats');
@@ -33,8 +40,10 @@ const iosBanner = document.getElementById('iosBanner');
 const btnCloseBanner = document.getElementById('btnCloseBanner');
 
 // Current State
+let currentTab = 'home';
 let currentCategory = 'trending';
 let activeVideo = null;
+let activeChannelFilter = null;
 
 // Initialize PWA Service Worker
 if ('serviceWorker' in navigator) {
@@ -56,21 +65,141 @@ btnCloseBanner.addEventListener('click', () => {
   localStorage.setItem('hideIosBanner', 'true');
 });
 
-// Category Search Queries
+// Category Search Queries (Spanish Backend)
 const CATEGORY_QUERIES = {
   trending: null,
-  music: 'musica tendencias oficial',
-  gaming: 'videojuegos gameplay tendencias',
-  movies: 'trailers de peliculas oficiales',
-  news: 'noticias en vivo resumen'
+  music: 'musica tendencias en español oficial',
+  gaming: 'videojuegos gameplay tendencias español',
+  movies: 'trailers de peliculas oficiales en español',
+  news: 'noticias en vivo resumen ultimas noticias'
 };
 
-// Event Listeners
-homeLogo.addEventListener('click', () => {
-  setActiveChip('trending');
-  loadFeed('trending');
+// ==========================================
+// LocalStorage Management: Subs & History
+// ==========================================
+function getSubscriptions() {
+  try {
+    return JSON.parse(localStorage.getItem('apex_subs') || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveSubscriptions(subs) {
+  localStorage.setItem('apex_subs', JSON.stringify(subs));
+}
+
+function isSubscribed(author) {
+  if (!author) return false;
+  const subs = getSubscriptions();
+  return subs.some(s => s.author.toLowerCase() === author.toLowerCase());
+}
+
+function toggleSubscription(author, avatar) {
+  if (!author) return;
+  let subs = getSubscriptions();
+  const exists = subs.some(s => s.author.toLowerCase() === author.toLowerCase());
+  if (exists) {
+    subs = subs.filter(s => s.author.toLowerCase() !== author.toLowerCase());
+    saveSubscriptions(subs);
+    updateSubscribeButton(false);
+    showToast(`Cancelaste la suscripción a ${author}`);
+  } else {
+    subs.unshift({
+      author,
+      avatar: avatar || `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(author)}`,
+      date: new Date().toISOString()
+    });
+    saveSubscriptions(subs);
+    updateSubscribeButton(true);
+    showToast(`¡Te suscribiste a ${author}!`);
+  }
+
+  if (currentTab === 'subscriptions') {
+    loadSubscriptionsView();
+  }
+}
+
+function updateSubscribeButton(subscribed) {
+  if (!btnSubscribe) return;
+  if (subscribed) {
+    btnSubscribe.classList.add('subscribed');
+    btnSubscribe.innerHTML = '<span class="sub-text">Suscrito ✓</span>';
+  } else {
+    btnSubscribe.classList.remove('subscribed');
+    btnSubscribe.innerHTML = '<span class="sub-text">Suscribirme</span>';
+  }
+}
+
+function getHistory() {
+  try {
+    return JSON.parse(localStorage.getItem('apex_history') || '[]');
+  } catch (e) {
+    return [];
+  }
+}
+
+function addToHistory(video) {
+  if (!video || !video.videoId) return;
+  let history = getHistory();
+  // Deduplicate
+  history = history.filter(item => item.videoId !== video.videoId);
+  history.unshift({
+    ...video,
+    viewedAt: Date.now()
+  });
+  if (history.length > 80) history.pop();
+  localStorage.setItem('apex_history', JSON.stringify(history));
+}
+
+function clearAllHistory() {
+  if (confirm('¿Seguro que deseas borrar todo tu historial de reproducción?')) {
+    localStorage.removeItem('apex_history');
+    showToast('Historial borrado');
+    loadHistoryView();
+  }
+}
+
+// ==========================================
+// Tab Switching
+// ==========================================
+function switchTab(tabId) {
+  currentTab = tabId;
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.classList.toggle('active', item.dataset.tab === tabId);
+  });
+
+  // Toggle Header Sections
+  channelsBar.style.display = (tabId === 'subscriptions') ? 'block' : 'none';
+  historyBar.style.display = (tabId === 'history') ? 'flex' : 'none';
+  chipsContainer.style.display = (tabId === 'trending' || tabId === 'home') ? 'flex' : 'none';
+
+  if (tabId === 'home') {
+    loadHomeFeed();
+  } else if (tabId === 'subscriptions') {
+    loadSubscriptionsView();
+  } else if (tabId === 'trending') {
+    loadTrendingFeed(currentCategory);
+  } else if (tabId === 'history') {
+    loadHistoryView();
+  }
+}
+
+bottomNav.addEventListener('click', (e) => {
+  const item = e.target.closest('.nav-item');
+  if (!item) return;
+  const tab = item.dataset.tab;
+  switchTab(tab);
 });
-btnRefresh.addEventListener('click', () => loadFeed(currentCategory));
+
+// Event Listeners
+homeLogo.addEventListener('click', () => switchTab('home'));
+btnRefresh.addEventListener('click', () => {
+  if (currentTab === 'home') loadHomeFeed();
+  else if (currentTab === 'subscriptions') loadSubscriptionsView();
+  else if (currentTab === 'trending') loadTrendingFeed(currentCategory);
+  else if (currentTab === 'history') loadHistoryView();
+});
 
 btnSearch.addEventListener('click', handleSearch);
 searchInput.addEventListener('keydown', (e) => {
@@ -81,16 +210,14 @@ chipsContainer.addEventListener('click', (e) => {
   const chip = e.target.closest('.chip');
   if (!chip) return;
   const cat = chip.dataset.cat;
-  setActiveChip(cat);
-  loadFeed(cat);
-});
-
-function setActiveChip(cat) {
   currentCategory = cat;
   document.querySelectorAll('.chip').forEach(c => {
     c.classList.toggle('active', c.dataset.cat === cat);
   });
-}
+  loadTrendingFeed(cat);
+});
+
+btnClearHistory.addEventListener('click', clearAllHistory);
 
 // Close Video Modal
 btnClosePlayer.addEventListener('click', () => {
@@ -100,6 +227,12 @@ btnClosePlayer.addEventListener('click', () => {
     mainVideo.pause();
     mainVideo.src = '';
   }
+});
+
+// Subscribe in Player
+btnSubscribe.addEventListener('click', () => {
+  if (!activeVideo) return;
+  toggleSubscription(activeVideo.author, activeVideo.avatar);
 });
 
 // Share Action
@@ -115,7 +248,7 @@ if (btnShareVideo) {
           url: shareUrl
         });
       } catch (e) {
-        // user cancelled or failed
+        // user cancelled
       }
     } else {
       try {
@@ -177,6 +310,7 @@ function normalizeVideo(v) {
     videoId: id,
     title: v.title || 'Video sin título',
     author: v.uploaderName || v.author || 'YouTube',
+    avatar: v.uploaderAvatar || null,
     thumbnail: thumb,
     duration: v.duration || v.lengthSeconds || 0,
     views: v.views || v.viewCount || 0,
@@ -184,14 +318,141 @@ function normalizeVideo(v) {
   };
 }
 
-// Load Feed with 3-tier Fallback
-async function loadFeed(category) {
+// ==========================================
+// Views: Home, Subscriptions, Trending, History
+// ==========================================
+
+// 1. Home Feed (Recomendados & Para Ti)
+async function loadHomeFeed() {
+  showSpinner();
+  try {
+    let videos = [];
+    // Prioritize trending in Spanish (region=ES / MX)
+    try {
+      const res = await fetchWithTimeout(`${PIPED_BASE}/trending?region=ES`, 6000);
+      if (res.ok) {
+        const raw = await res.json();
+        videos = raw.map(normalizeVideo).filter(Boolean);
+      }
+    } catch (e1) {
+      console.warn('Piped ES trending failed:', e1);
+    }
+
+    // Fallback to Spanish general search/recommendations
+    if (!videos.length) {
+      try {
+        const res = await fetchWithTimeout(`${PIPED_BASE}/search?q=tendencias+populares+español&filter=all`, 6000);
+        if (res.ok) {
+          const raw = await res.json();
+          const items = raw.items || raw;
+          videos = items.map(normalizeVideo).filter(Boolean);
+        }
+      } catch (e2) {}
+    }
+
+    // Local fallback
+    if (!videos.length) {
+      const localRes = await fetch('./trending.json');
+      if (localRes.ok) {
+        const cached = await localRes.json();
+        videos = cached.map(normalizeVideo).filter(Boolean);
+      }
+    }
+
+    if (videos.length > 0) {
+      renderVideos(videos, feedContainer);
+    } else {
+      throw new Error('No se pudo conectar.');
+    }
+  } catch (err) {
+    feedContainer.innerHTML = `
+      <div style="grid-column: 1/-1; text-align:center; padding:50px 20px;">
+        <p style="color:var(--text-secondary); margin-bottom:12px;">Error al conectar con la red: ${err.message}</p>
+        <button class="action-btn" onclick="loadHomeFeed();">Reintentar</button>
+      </div>`;
+  }
+}
+
+// 2. Subscriptions View
+async function loadSubscriptionsView() {
+  const subs = getSubscriptions();
+  if (subs.length === 0) {
+    channelsBar.style.display = 'none';
+    feedContainer.innerHTML = `
+      <div style="grid-column: 1/-1; text-align:center; padding:60px 20px;">
+        <div style="font-size:52px; margin-bottom:16px;">🔔</div>
+        <h3 style="margin-bottom:8px; font-size:18px;">No tienes suscripciones todavía</h3>
+        <p style="color:var(--text-muted); font-size:14px; max-width:320px; margin:0 auto 24px auto; line-height:1.5;">
+          Abre cualquier video que te guste y pulsa el botón <strong>"Suscribirme"</strong>. Tus canales aparecerán aquí organizados sin anuncios.
+        </p>
+        <button class="action-btn" onclick="switchTab('trending')">Explorar videos</button>
+      </div>
+    `;
+    return;
+  }
+
+  // Render Channel Bubbles
+  channelsBar.style.display = 'block';
+  channelsScroll.innerHTML = '';
+
+  // "Todos" Bubble
+  const allBubble = document.createElement('div');
+  allBubble.className = `channel-bubble ${!activeChannelFilter ? 'active' : ''}`;
+  allBubble.innerHTML = `
+    <div class="channel-bubble-avatar" style="display:flex; align-items:center; justify-content:center; background:var(--bg-card); font-size:20px;">✨</div>
+    <div class="channel-bubble-name">Todos</div>
+  `;
+  allBubble.addEventListener('click', () => {
+    activeChannelFilter = null;
+    loadSubscriptionsView();
+  });
+  channelsScroll.appendChild(allBubble);
+
+  subs.forEach(s => {
+    const bubble = document.createElement('div');
+    bubble.className = `channel-bubble ${activeChannelFilter === s.author ? 'active' : ''}`;
+    bubble.innerHTML = `
+      <img class="channel-bubble-avatar" src="${s.avatar}" alt="${escapeHtml(s.author)}" onerror="this.src='https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(s.author)}'">
+      <div class="channel-bubble-name">${escapeHtml(s.author)}</div>
+    `;
+    bubble.addEventListener('click', () => {
+      activeChannelFilter = s.author;
+      loadSubscriptionsView();
+    });
+    channelsScroll.appendChild(bubble);
+  });
+
+  // Fetch videos for the selected channel or latest videos of all
+  showSpinner();
+  try {
+    const query = activeChannelFilter ? `${activeChannelFilter} videos` : `${subs[0].author} videos`;
+    const res = await fetchWithTimeout(`${PIPED_BASE}/search?q=${encodeURIComponent(query)}&filter=all`, 7000);
+    if (res.ok) {
+      const raw = await res.json();
+      const items = (raw.items || raw).map(normalizeVideo).filter(Boolean);
+      renderVideos(items, feedContainer);
+      return;
+    }
+  } catch (e) {
+    console.warn('Failed to load sub videos:', e);
+  }
+
+  // Fallback to trending
+  const localRes = await fetch('./trending.json');
+  if (localRes.ok) {
+    const cached = await localRes.json();
+    renderVideos(cached.map(normalizeVideo).filter(Boolean), feedContainer);
+  }
+}
+
+// 3. Trending Feed
+async function loadTrendingFeed(category) {
   showSpinner();
   try {
     let videos = [];
     const query = CATEGORY_QUERIES[category];
 
-    // Tier 1: Piped API (CORS natively enabled)
+    // Tier 1: Piped API
     try {
       if (!query) {
         const res = await fetchWithTimeout(`${PIPED_BASE}/trending?region=US`, 6000);
@@ -207,11 +468,9 @@ async function loadFeed(category) {
           videos = items.map(normalizeVideo).filter(Boolean);
         }
       }
-    } catch (e1) {
-      console.warn('Piped API tier failed:', e1);
-    }
+    } catch (e1) {}
 
-    // Tier 2: Invidious via CORS Proxy
+    // Tier 2: Invidious via Proxy
     if (!videos.length) {
       for (const mirror of INVIDIOUS_MIRRORS) {
         try {
@@ -226,38 +485,52 @@ async function loadFeed(category) {
             videos = items.map(normalizeVideo).filter(Boolean);
             if (videos.length > 0) break;
           }
-        } catch (e2) {
-          console.warn('Invidious mirror failed:', mirror, e2);
-        }
+        } catch (e2) {}
       }
     }
 
-    // Tier 3: Local Bundled Cache (Zero-failure assurance)
+    // Tier 3: Local Fallback Cache
     if (!videos.length) {
-      try {
-        const localRes = await fetch('./trending.json');
-        if (localRes.ok) {
-          const cached = await localRes.json();
-          videos = cached.map(normalizeVideo).filter(Boolean);
-          console.log('Loaded from local fallback cache');
-        }
-      } catch (e3) {
-        console.warn('Local fallback cache failed:', e3);
+      const localRes = await fetch('./trending.json');
+      if (localRes.ok) {
+        const cached = await localRes.json();
+        videos = cached.map(normalizeVideo).filter(Boolean);
       }
     }
 
     if (videos.length > 0) {
       renderVideos(videos, feedContainer);
     } else {
-      throw new Error('No se pudo conectar con los servidores.');
+      throw new Error('No se pudo conectar.');
     }
   } catch (err) {
     feedContainer.innerHTML = `
-      <div style="grid-column: 1/-1; text-align:center; padding:40px 20px;">
+      <div style="grid-column: 1/-1; text-align:center; padding:50px 20px;">
         <p style="color:var(--text-secondary); margin-bottom:12px;">Error al conectar con la red: ${err.message}</p>
-        <button class="action-btn" onclick="loadFeed(currentCategory);">Reintentar conexión</button>
+        <button class="action-btn" onclick="loadTrendingFeed(currentCategory);">Reintentar</button>
       </div>`;
   }
+}
+
+// 4. History View
+function loadHistoryView() {
+  const history = getHistory();
+  if (history.length === 0) {
+    historyBar.style.display = 'none';
+    feedContainer.innerHTML = `
+      <div style="grid-column: 1/-1; text-align:center; padding:60px 20px;">
+        <div style="font-size:52px; margin-bottom:16px;">🕒</div>
+        <h3 style="margin-bottom:8px; font-size:18px;">Historial vacío</h3>
+        <p style="color:var(--text-muted); font-size:14px; max-width:300px; margin:0 auto 20px auto; line-height:1.5;">
+          Los videos que reproduzcas se guardarán automáticamente aquí para que no te pierdas nada.
+        </p>
+        <button class="action-btn" onclick="switchTab('home')">Ir a Inicio</button>
+      </div>
+    `;
+    return;
+  }
+  historyBar.style.display = 'flex';
+  renderVideos(history, feedContainer);
 }
 
 // Search
@@ -267,8 +540,6 @@ async function handleSearch() {
   showSpinner();
   try {
     let videos = [];
-
-    // Tier 1: Piped Search
     try {
       const res = await fetchWithTimeout(`${PIPED_BASE}/search?q=${encodeURIComponent(q)}&filter=all`, 7000);
       if (res.ok) {
@@ -276,11 +547,8 @@ async function handleSearch() {
         const items = raw.items || raw;
         videos = items.map(normalizeVideo).filter(Boolean);
       }
-    } catch (e1) {
-      console.warn('Piped search failed:', e1);
-    }
+    } catch (e1) {}
 
-    // Tier 2: Invidious Search via Proxy
     if (!videos.length) {
       for (const mirror of INVIDIOUS_MIRRORS) {
         try {
@@ -293,9 +561,7 @@ async function handleSearch() {
             videos = items.map(normalizeVideo).filter(Boolean);
             if (videos.length > 0) break;
           }
-        } catch (e2) {
-          // continue
-        }
+        } catch (e2) {}
       }
     }
 
@@ -339,19 +605,26 @@ function renderVideos(videos, container) {
     `;
 
     card.addEventListener('click', () => {
-      openPlayer(v.videoId, v.title, v.author, v.thumbnail, views);
+      openPlayer(v.videoId, v.title, v.author, v.thumbnail, views, v.avatar, v.duration);
     });
 
     container.appendChild(card);
   });
 }
 
-// Open Player with 100% Reliable Embed Player
-function openPlayer(videoId, title, author, thumb, views) {
-  activeVideo = { videoId, title, author, thumb };
+// Open Player with Fullscreen, PiP and Automatic History
+function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
+  activeVideo = { videoId, title, author, thumb, views, avatar, duration };
   playerTitle.textContent = title || 'Reproduciendo Video';
   playerChannel.textContent = author || 'ApexStream';
   playerStats.textContent = views ? `${views} vistas` : '';
+  
+  // Update Subscribe Button State
+  updateSubscribeButton(isSubscribed(author));
+
+  // Save to History automatically
+  addToHistory(activeVideo);
+
   playerModal.classList.add('open');
 
   // Load Iframe Player with Ad-Free YouTube NoCookie
@@ -378,7 +651,6 @@ function openPlayer(videoId, title, author, thumb, views) {
 async function loadRelated(videoId, title) {
   relatedContainer.innerHTML = '<div class="spinner"></div>';
   try {
-    // Try searching based on title
     const searchTerms = title.split(' ').slice(0, 4).join(' ');
     const res = await fetchWithTimeout(`${PIPED_BASE}/search?q=${encodeURIComponent(searchTerms)}&filter=all`, 5000);
     if (res.ok) {
@@ -389,9 +661,7 @@ async function loadRelated(videoId, title) {
         return;
       }
     }
-  } catch (e) {
-    // fallback
-  }
+  } catch (e) {}
 
   // Fallback to local trending
   try {
@@ -444,22 +714,25 @@ function showToast(msg) {
   const toast = document.createElement('div');
   toast.style.cssText = `
     position: fixed;
-    bottom: 30px;
+    bottom: calc(70px + env(safe-area-inset-bottom, 16px));
     left: 50%;
     transform: translateX(-50%);
-    background: rgba(10, 14, 27, 0.95);
+    background: rgba(10, 14, 27, 0.96);
     border: 1px solid var(--accent-cyan);
     color: #fff;
     padding: 10px 20px;
     border-radius: 20px;
     font-size: 13px;
+    font-weight: 500;
     z-index: 9999;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    box-shadow: 0 4px 18px rgba(0,0,0,0.6);
+    pointer-events: none;
+    animation: fadeIn 0.2s ease-out;
   `;
   toast.textContent = msg;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 2500);
 }
 
-// Initial Load
-loadFeed('trending');
+// Initial Load: Home tab
+switchTab('home');

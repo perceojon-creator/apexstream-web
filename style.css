@@ -154,7 +154,7 @@ body {
 
 /* Video Grid */
 .feed-container {
-  padding: 16px;
+  padding: 16px 16px calc(80px + env(safe-area-inset-bottom, 16px)) 16px;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 20px;
@@ -163,7 +163,7 @@ body {
 @media (max-width: 600px) {
   .feed-container {
     grid-template-columns: 1fr;
-    padding: 12px 10px;
+    padding: 12px 10px calc(80px + env(safe-area-inset-bottom, 16px)) 10px;
     gap: 16px;
   }
 }
@@ -400,4 +400,151 @@ body {
 
 .ios-banner-text strong {
   color: var(--accent-cyan);
+}
+
+/* Subscribe Button */
+.btn-subscribe {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(80, 227, 255, 0.3);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  flex-shrink: 0;
+}
+
+.btn-subscribe:active {
+  transform: scale(0.96);
+}
+
+.btn-subscribe.subscribed {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+/* Bottom Navigation Bar */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgba(10, 14, 27, 0.94);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 100;
+}
+
+.nav-item {
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-item .nav-icon {
+  font-size: 19px;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.nav-item.active {
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+
+.nav-item.active .nav-icon {
+  transform: scale(1.15);
+}
+
+/* Channels Bar (Subscriptions view) */
+.channels-bar {
+  padding: 10px 16px 4px 16px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.channels-scroll {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 6px;
+}
+
+.channels-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.channel-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-width: 64px;
+}
+
+.channel-bubble-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg-surface);
+  border: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.channel-bubble.active .channel-bubble-avatar {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 10px rgba(80, 227, 255, 0.4);
+}
+
+.channel-bubble-name {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: center;
+  max-width: 68px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* History Bar */
+.history-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.history-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
 }
