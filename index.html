@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ApexStream — Ad-Free YouTube</title>
+  
+  <!-- PWA & iOS Meta Tags -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0a0e1b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ApexStream">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Top App Header -->
+  <header class="header">
+    <div class="header-top">
+      <img src="logo.png" alt="ApexStream" class="brand-logo" id="homeLogo">
+      <div class="header-actions">
+        <button class="btn-icon" id="btnRefresh" title="Actualizar">🔄</button>
+      </div>
+    </div>
+
+    <!-- Search Input -->
+    <div class="search-container">
+      <input type="text" class="search-input" id="searchInput" placeholder="Buscar en YouTube..." autocomplete="off">
+      <button class="btn-icon" id="btnSearch" style="width:30px; height:30px; border:none; background:transparent;">🔍</button>
+    </div>
+
+    <!-- Category Chips -->
+    <div class="chips-scroll" id="chipsContainer">
+      <div class="chip active" data-cat="trending">🔥 Tendencias</div>
+      <div class="chip" data-cat="music">🎵 Música</div>
+      <div class="chip" data-cat="gaming">🎮 Videojuegos</div>
+      <div class="chip" data-cat="movies">🎬 Películas</div>
+      <div class="chip" data-cat="news">📰 Noticias</div>
+    </div>
+  </header>
+
+  <!-- iOS Installation Tip (Only on iOS if not standalone) -->
+  <div class="ios-banner" id="iosBanner" style="display:none;">
+    <div class="ios-banner-text">
+      📱 <strong>Instalar en iPhone</strong>: Toca el botón <strong>Compartir (⬆️)</strong> y luego <strong>"Añadir a pantalla de inicio"</strong> para tener ApexStream sin anuncios.
+    </div>
+    <button class="btn-icon" id="btnCloseBanner" style="width:26px; height:26px; font-size:12px;">✕</button>
+  </div>
+
+  <!-- Main Feed -->
+  <main class="feed-container" id="feedContainer">
+    <div class="spinner"></div>
+  </main>
+
+  <!-- Player Modal / Detail Overlay -->
+  <div class="player-modal" id="playerModal">
+    <div class="player-header-bar">
+      <button class="btn-icon" id="btnClosePlayer">✕</button>
+      <span style="font-size:13px; font-weight:600; color:var(--text-secondary);">Reproduciendo en ApexStream</span>
+      <button class="btn-icon" id="btnShareVideo">🔗</button>
+    </div>
+
+    <div class="video-viewport">
+      <video id="mainVideo" class="video-element" controls playsinline webkit-playsinline></video>
+    </div>
+
+    <div class="player-details">
+      <h2 class="player-title" id="playerTitle">Cargando video...</h2>
+      
+      <div class="player-author-row">
+        <div class="author-info">
+          <div class="author-avatar" id="playerAvatar"></div>
+          <div>
+            <div class="author-name" id="playerChannel">Canal</div>
+            <div class="author-subs" id="playerStats">Vistas y fecha</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-actions">
+        <button class="action-btn pip-btn" id="btnPip">📺 Ventana Flotante (PiP)</button>
+        <button class="action-btn" id="btnDownloadAudio">⬇️ Descargar MP3</button>
+      </div>
+
+      <!-- Related Videos -->
+      <h3 style="font-size:14px; font-weight:600; margin-top:10px; color:var(--text-muted);">Videos Relacionados</h3>
+      <div class="feed-container" id="relatedContainer" style="padding:0; margin-top:6px;"></div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>
