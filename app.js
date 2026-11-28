@@ -10,6 +10,13 @@ const INVIDIOUS_MIRRORS = [
 ];
 const CORS_PROXY = 'https://corsproxy.io/?url=';
 
+// 100% Ad-Free Player Mirrors (No YouTube ads / No Pre-rolls)
+const AD_FREE_PROVIDERS = [
+  { name: 'Piped Stream', url: (id) => `https://piped.video/embed/${id}?autoplay=1` },
+  { name: 'Yewtu Mirror', url: (id) => `https://yewtu.be/embed/${id}?autoplay=1` }
+];
+let currentProviderIdx = 0;
+
 // DOM Elements
 const feedContainer = document.getElementById('feedContainer');
 const searchInput = document.getElementById('searchInput');
@@ -28,6 +35,7 @@ const btnClosePlayer = document.getElementById('btnClosePlayer');
 const btnShareVideo = document.getElementById('btnShareVideo');
 const btnDownloadAudio = document.getElementById('btnDownloadAudio');
 const btnPip = document.getElementById('btnPip');
+const btnSwitchServer = document.getElementById('btnSwitchServer');
 const btnSubscribe = document.getElementById('btnSubscribe');
 const playerTitle = document.getElementById('playerTitle');
 const playerChannel = document.getElementById('playerChannel');
@@ -234,6 +242,17 @@ btnSubscribe.addEventListener('click', () => {
   if (!activeVideo) return;
   toggleSubscription(activeVideo.author, activeVideo.avatar);
 });
+
+// Switch Server in Player
+if (btnSwitchServer) {
+  btnSwitchServer.addEventListener('click', () => {
+    if (!activeVideo) return;
+    currentProviderIdx = (currentProviderIdx + 1) % AD_FREE_PROVIDERS.length;
+    const p = AD_FREE_PROVIDERS[currentProviderIdx];
+    mainIframe.src = p.url(activeVideo.videoId);
+    showToast(`Servidor sin anuncios: ${p.name}`);
+  });
+}
 
 // Share Action
 if (btnShareVideo) {
@@ -627,10 +646,10 @@ function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
 
   playerModal.classList.add('open');
 
-  // Load Iframe Player with Ad-Free YouTube NoCookie
+  // Load 100% Ad-Free Video Player (Zero Ads)
   mainVideo.style.display = 'none';
   mainIframe.style.display = 'block';
-  mainIframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`;
+  mainIframe.src = AD_FREE_PROVIDERS[currentProviderIdx].url(videoId);
 
   // MediaSession API for iOS Dynamic Island & Lockscreen
   if ('mediaSession' in navigator) {
