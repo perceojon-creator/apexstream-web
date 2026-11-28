@@ -1,9 +1,9 @@
-const CACHE_NAME = 'apexstream-v1';
+const CACHE_NAME = 'apexstream-v4';
 const ASSETS = [
   './',
   './index.html',
-  './style.css',
-  './app.js',
+  './style.css?v=4',
+  './app.js?v=4',
   './manifest.json',
   './logo.png',
   './favicon.png',
@@ -30,11 +30,20 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// Network-First for same-origin app shell so updates deploy immediately
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (url.origin === location.origin) {
+  if (url.origin === location.origin && e.request.method === 'GET') {
     e.respondWith(
-      caches.match(e.request).then((res) => res || fetch(e.request))
+      fetch(e.request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(e.request))
     );
   }
 });

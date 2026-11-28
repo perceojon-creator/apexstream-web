@@ -10,10 +10,10 @@ const INVIDIOUS_MIRRORS = [
 ];
 const CORS_PROXY = 'https://corsproxy.io/?url=';
 
-// 100% Ad-Free Player Mirrors (No YouTube ads / No Pre-rolls)
+// Player Mirrors (Piped Direct/Embed + Web Fallback)
 const AD_FREE_PROVIDERS = [
-  { name: 'Piped Stream', url: (id) => `https://piped.video/embed/${id}?autoplay=1` },
-  { name: 'Yewtu Mirror', url: (id) => `https://yewtu.be/embed/${id}?autoplay=1` }
+  { name: 'Piped Private Coffee', url: (id) => `https://piped.private.coffee/embed/${id}?autoplay=1` },
+  { name: 'Web Embed', url: (id) => `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1` }
 ];
 let currentProviderIdx = 0;
 
@@ -38,6 +38,7 @@ const btnPip = document.getElementById('btnPip');
 const btnSwitchServer = document.getElementById('btnSwitchServer');
 const btnSubscribe = document.getElementById('btnSubscribe');
 const playerTitle = document.getElementById('playerTitle');
+const playerModeBadge = document.getElementById('playerModeBadge');
 const playerChannel = document.getElementById('playerChannel');
 const playerStats = document.getElementById('playerStats');
 const playerAvatar = document.getElementById('playerAvatar');
@@ -249,8 +250,17 @@ if (btnSwitchServer) {
     if (!activeVideo) return;
     currentProviderIdx = (currentProviderIdx + 1) % AD_FREE_PROVIDERS.length;
     const p = AD_FREE_PROVIDERS[currentProviderIdx];
+    mainVideo.pause();
+    mainVideo.style.display = 'none';
+    mainIframe.style.display = 'block';
     mainIframe.src = p.url(activeVideo.videoId);
-    showToast(`Servidor sin anuncios: ${p.name}`);
+    if (playerModeBadge) {
+      playerModeBadge.classList.toggle('direct', currentProviderIdx === 0);
+      playerModeBadge.textContent = currentProviderIdx === 0
+        ? '🛡️ Mirror Sin Anuncios (Piped)'
+        : '⚡ Reproductor Web (usa Brave/AdGuard para 0 anuncios)';
+    }
+    showToast(`Reproductor: ${p.name}`);
   });
 }
 
@@ -608,17 +618,18 @@ function renderVideos(videos, container) {
 
     const duration = formatDuration(v.duration);
     const views = formatViews(v.views);
+    const isLive = duration === 'EN VIVO';
 
     card.innerHTML = `
       <div class="thumb-wrapper">
-        <img class="thumb-img" src="${v.thumbnail}" alt="${escapeHtml(v.title)}" loading="lazy" onerror="this.src='https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg'">
-        ${duration ? `<span class="duration-badge">${duration}</span>` : ''}
+        <img class="thumb-img" src="${v.thumbnail}" alt="${escapeHtml(v.title)}" loading="lazy" onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg'">
+        ${duration ? `<span class="duration-badge ${isLive ? 'live' : ''}">${duration}</span>` : ''}
       </div>
       <div class="video-meta">
         <div class="video-info">
           <div class="video-title">${escapeHtml(v.title)}</div>
           <div class="video-channel">${escapeHtml(v.author)}</div>
-          <div class="video-stats">${views ? `${views} vistas` : ''} ${v.publishedText ? `• ${v.publishedText}` : ''}</div>
+          <div class="video-stats">${views ? `${views} vistas` : ''} ${v.publishedText ? `${views ? '• ' : ''}${v.publishedText}` : ''}</div>
         </div>
       </div>
     `;
@@ -631,12 +642,21 @@ function renderVideos(videos, container) {
   });
 }
 
-// Open Player with Fullscreen, PiP and Automatic History
-function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
+// Open Player: Try 0-Ad Direct MP4 Stream first, fallback cleanly to Web Embed
+async function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
   activeVideo = { videoId, title, author, thumb, views, avatar, duration };
   playerTitle.textContent = title || 'Reproduciendo Video';
   playerChannel.textContent = author || 'ApexStream';
   playerStats.textContent = views ? `${views} vistas` : '';
+
+  // Render Channel Avatar or Initials
+  if (playerAvatar) {
+    if (avatar) {
+      playerAvatar.innerHTML = `<img src="${avatar}" alt="${escapeHtml(author)}" onerror="this.parentElement.textContent='${escapeHtml((author || 'A').charAt(0).toUpperCase())}'">`;
+    } else {
+      playerAvatar.textContent = (author || 'A').charAt(0).toUpperCase();
+    }
+  }
   
   // Update Subscribe Button State
   updateSubscribeButton(isSubscribed(author));
@@ -644,12 +664,19 @@ function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
   // Save to History automatically
   addToHistory(activeVideo);
 
-  playerModal.classList.add('open');
-
-  // Load 100% Ad-Free Video Player (Zero Ads)
+  // Reset media elements cleanly
+  mainIframe.src = '';
+  mainIframe.style.display = 'none';
+  mainVideo.pause();
+  mainVideo.src = '';
   mainVideo.style.display = 'none';
-  mainIframe.style.display = 'block';
-  mainIframe.src = AD_FREE_PROVIDERS[currentProviderIdx].url(videoId);
+
+  if (playerModeBadge) {
+    playerModeBadge.classList.remove('direct');
+    playerModeBadge.textContent = '🔍 Buscando stream directo sin anuncios...';
+  }
+
+  playerModal.classList.add('open');
 
   // MediaSession API for iOS Dynamic Island & Lockscreen
   if ('mediaSession' in navigator) {
@@ -662,8 +689,47 @@ function openPlayer(videoId, title, author, thumb, views, avatar, duration) {
     });
   }
 
-  // Load Related / Recommended Videos
+  // Load Related / Recommended Videos in parallel
   loadRelated(videoId, title);
+
+  // Tier 1: Try Direct Ad-Free Progressive Stream via Piped API
+  let directUrl = null;
+  try {
+    const res = await fetchWithTimeout(`${PIPED_BASE}/streams/${videoId}`, 3500);
+    if (res.ok) {
+      const data = await res.json();
+      const streams = (data.videoStreams || []).filter(s => !s.videoOnly && s.url && (s.mimeType || '').includes('mp4'));
+      if (streams.length > 0) {
+        const hd = streams.find(s => s.quality === '720p') || streams.find(s => s.quality === '360p') || streams[0];
+        directUrl = hd.url;
+      }
+    }
+  } catch (e) {
+    // Fallback below
+  }
+
+  // Guard against user closing or switching videos while waiting
+  if (!activeVideo || activeVideo.videoId !== videoId || !playerModal.classList.contains('open')) return;
+
+  if (directUrl) {
+    mainIframe.style.display = 'none';
+    mainVideo.style.display = 'block';
+    mainVideo.src = directUrl;
+    mainVideo.play().catch(() => {});
+    if (playerModeBadge) {
+      playerModeBadge.classList.add('direct');
+      playerModeBadge.textContent = '🛡️ Stream Directo HTML5 (0 Anuncios)';
+    }
+  } else {
+    currentProviderIdx = 1; // Reliable Web Embed fallback
+    mainVideo.style.display = 'none';
+    mainIframe.style.display = 'block';
+    mainIframe.src = AD_FREE_PROVIDERS[1].url(videoId);
+    if (playerModeBadge) {
+      playerModeBadge.classList.remove('direct');
+      playerModeBadge.textContent = '⚡ Reproductor Web (usa Brave o AdGuard en iOS para 0 anuncios)';
+    }
+  }
 }
 
 // Fetch Related Videos
@@ -708,15 +774,20 @@ function showSpinner() {
 }
 
 function formatDuration(sec) {
-  if (!sec) return '';
-  const m = Math.floor(sec / 60);
+  if (sec === undefined || sec === null) return '';
+  if (sec < 0) return 'EN VIVO';
+  if (sec === 0) return '';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
   const s = Math.floor(sec % 60);
+  if (h > 0) return `${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
 function formatViews(n) {
-  if (!n) return '';
+  if (n === undefined || n === null || n < 0) return '';
   if (typeof n === 'string') return n;
+  if (n === 0) return '0';
   if (n >= 1000000) return (n / 1000000).toFixed(1) + 'M';
   if (n >= 1000) return (n / 1000).toFixed(1) + 'K';
   return n.toLocaleString();
